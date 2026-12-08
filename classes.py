@@ -972,7 +972,7 @@ class Arc:
                         succ_arcs.add(arc)
         return succ_arcs
 
-    def get_pred_to_arcs(arcs: set(Arc)) -> set(Arc):
+    def get_pred_to_arcs(arcs: Set[Arc]) -> Set[Arc]:
         """
         Return a set of predecessors to a set of arcs.
 
@@ -989,7 +989,7 @@ class Arc:
         """
         predecessors = set()
         for arc in arcs:
-            predecessors.union(arc.get_pred())
+            predecessors.update(arc.get_pred())
         return predecessors
 
     def get_arc_from_components(
@@ -1009,36 +1009,30 @@ class Arc:
     @staticmethod
     def get_arcs_for_orders(orders: List[Order], group: Group) -> List[Arc]:
         """Get all arcs for a given group that are not waiting arcs, and deliver at least one of the given orders."""
-        arcs = list()
-        for arc in Arc.arcs:
-            if arc.group == group:
-                # arc is for the right group
-                if len(arc.order_list) > 0 or arc.arrival_location != arc.departure_location:
-                    # arc is not a waiting arc
-                    if type(arc.departure_location) == Courier:
-                        arcs.append(arc)
-                    else:
-                        order_set = set(orders)
-                        common_orders = order_set.intersection(arc.order_list)
-                        if len(common_orders) > 0:
-                            arcs.append(arc)
-        return arcs
+        order_set = set(orders)
+        return [
+            arc for arc in Arc.arcs
+            if arc.group == group
+            and (arc.order_list or arc.arrival_location != arc.departure_location)
+            and (
+                type(arc.departure_location) == Courier
+                or not order_set.isdisjoint(arc.order_list)
+            )
+        ]
 
     @staticmethod
     def get_arcs_with_orders(orders: List[Order], group: Group) -> List[Arc]:
-        """Get all arcs for a given group that deliver at least one of the given orders, and no others."""
-        arcs = list()
-        arrival_locations = set()
-        for order in orders:
-            arrival_locations.add(order.departure_restaurant)
+        """Get arcs for a group whose bundles are drawn only from the given orders."""
+        order_set = set(orders)
+        arrival_locations = {order.departure_restaurant for order in order_set}
         arrival_locations.add(group)
-        for arc in Arc.arcs:
-            if arc.group == group and arc.arrival_location in arrival_locations:
-                # arc is for the right group and goes to the right place
-                if len(arc.order_list) > 0 or arc.departure_location != arc.arrival_location:
-                    if set(arc.order_list).issubset(orders):
-                        arcs.append(arc)
-        return arcs
+        return [
+            arc for arc in Arc.arcs
+            if arc.group == group
+            and arc.arrival_location in arrival_locations
+            and (arc.order_list or arc.arrival_location != arc.departure_location)
+            and set(arc.order_list).issubset(order_set)
+        ]
 
     def get_fragments(self) -> List[Fragment]:
         """Return a list of fragments corresponding to the given arc."""
@@ -1049,7 +1043,7 @@ class Arc:
         """Get all successors to the given list of arcs."""
         successors = set()
         for arc in arcs:
-            successors.union(arc.get_succ())
+            successors.update(arc.get_succ())
         return successors
 
     @staticmethod
@@ -1460,7 +1454,7 @@ class Fragment:
         """Find and return the set of fragments that deliver the given set of orders."""
         fragments = set()
         for order in orders:
-            fragments.union(Fragment.fragments_by_order[order])
+            fragments.update(Fragment.fragments_by_order[order])
         return fragments
 
     @staticmethod
